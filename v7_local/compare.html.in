@@ -1,0 +1,76 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DSA V7 · 分支对照</title>
+<style>
+*{box-sizing:border-box}body{font:14px/1.65 system-ui;background:#0e161d;color:#bfcedb;margin:auto;max-width:1220px;padding:18px}h1{font-size:21px;margin:0;color:white}header,nav,aside{display:flex;gap:7px;align-items:center;flex-wrap:wrap}header,aside{justify-content:space-between}nav{margin:14px 0}button,select,article,section{background:#162530;color:#dae7f2;border:1px solid #304250;border-radius:10px;min-width:0;padding:7px 12px;font:inherit}button,select,label{cursor:pointer}button[aria-pressed=true],button:hover{background:#184641;border-color:#4dcbb4;color:white}small,.green{color:#78ead2}.amber{color:#ffc381}b,th{color:#fff}main{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}svg{display:block;background:#080e11;width:100%;border-radius:6px;margin:8px 0}section{padding:12px 16px}p{margin:5px 0}footer{font-size:13px;color:#a6bac9;margin-top:12px}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{padding:6px;border-bottom:1px solid #324754;text-align:left}input{accent-color:#70dcc9}div{overflow:auto}#head{font-weight:650;font-size:17px;color:#ecf6fc}button:disabled{opacity:.5}@media(max-width:680px){main{grid-template-columns:1fr}body{padding:9px}}
+</style>
+<header><h1>DSA 分支对照 · V7</h1><small>第 52 帧建树　/　18 帧复核</small></header>
+<nav id="nav"></nav>
+<aside><header><button id="prev">上一帧</button><select id="frame" aria-label="帧号"></select><button id="next">下一帧</button><button id="home">回到 52</button></header>
+<label><input type="checkbox" checked id="overlay">中心线</label><label><input type="checkbox" id="full">全图</label><label><input type="checkbox" id="gap">显示 B70 旧连接</label></aside>
+<main><article><aside><b>V6 · 原始路径</b><span class="amber">待检查部分</span></aside><svg id="left"></svg></article><article><aside><b id="rightname"></b><span class="green">保留或重接</span></aside><svg id="right"></svg></article></main>
+<p id="caption"></p>
+<section><div id="head"></div><p id="text"></p><div id="stats"></div><footer id="foot"></footer></section>
+<footer>第 52 帧的两幅图使用同一原图。其他帧只画通过双向运动检查的点，空白表示缺测。亮点表示采样位置，不代表通过判断。局部对比度取较暗一侧的灰度减中心灰度。表格给出对比度中位数为正的帧数与有效帧数，括号内为跨帧中位数。9 组测试改变了平滑尺度和法向采样距离。结果来自同一序列，没有人工真值。</footer>
+<script>
+const D=__V7DATA__,Q=D.metrics,$=k=>document.getElementById(k),O=D.old,N=D.new
+const tabs=[
+ [54,'B54 改接',D.views.v7_54,[44,54,134],'沿 B134 接入，连接暂定','B44 后段有 12 个点可复用。用相邻的 1 像素步接入 B134，归档原来绕回 B36 的前段。B54 原有主体和 B62 未移动。B15 和 B54 的重叠处没有新增分叉。','旧连接最大转角 '+Q.turn[0]+'°，更新后 '+Q.turn[1]+'°。新接口仅有 '+D.audit.stable.seam+'/9 组参数达到强支持，需继续复核。',[['原前段','B44_old'],['保留后段','B44_tail'],['新接点附近','junction']]],
+ [3,'B3 入口',D.views.v7_3,[3],'宽入口边缘移出独立分支','原线在宽暗带的上缘。暗带中位宽度 '+Q.entrance.width+' 像素，原线偏离中点 '+Q.entrance.offset+' 像素。入口仍可见，原线和端点已归档。','B3 与暗带中心分别按 8、11 像素半宽测量。入口本身不据此判为伪影。',[['B3 原线','B3'],['宽带中部','midband']]],
+ [70,'B70 去误连',D.views.v7_70,[70,80,85,116],'断开证据不足的前段，保留末 8 点及下游','B70 后段保留，B80、B85、B116 完整。在邻近 B53 上检验了 9 个接入点，均未取得稳定支持。新结果保留两部分，不跨空白强接。','勾选“显示 B70 旧连接”可查看单树兼容版。虚线段只有连通假设，不计作已检出血管。',[['移出前段','B70_head'],['保留后段','B70_tail']]],
+ [92,'B92',D.views.v7_92,[92]],[94,'B94',D.views.v7_94,[94]],[98,'B98',D.views.v7_98,[98]]
+]
+let idx=0,t=52,times=Object.keys(D.frames).map(Number).sort((a,b)=>a-b)
+for(let [j,row] of tabs.entries()){let b=document.createElement('button');b.textContent=row[1];b.onclick=()=>{idx=j;draw()};$('nav').append(b)}
+for(let f of times)$('frame').add(new Option('第 '+f+' 帧',f))
+function draw(){
+ let [k,name,box,ids,title,txt,foot,stats]=tabs[idx],F=D.frames[t],base=t===52
+ $('frame').value=t
+ Array.from($('nav').children).forEach((v,j)=>v.setAttribute('aria-pressed',idx===j))
+ let [cx,cy,w]=box,tracked=F.motion[k]||[]
+ if(!base){
+  let pts=tracked.filter(Boolean)
+  if(pts.length){cx=pts.reduce((s,z)=>s+z[0]/10,0)/pts.length;cy=pts.reduce((s,z)=>s+z[1]/10,0)/pts.length}
+ }
+ let h=w*.8
+ if($('full').checked){cx=cy=256;h=w=512}
+ let vb=[Math.max(0,Math.min(512-w,cx-w/2)),Math.max(0,Math.min(512-h,cy-h/2)),w,h].join(' ')
+ for(let side of ['left','right']){
+   let old=side==='left',G=old?O:N,svg=$(side)
+   svg.setAttribute('viewBox',vb)
+   let s='<image x="-.5" y="-.5" width="512" height="512" href="'+F.img+'"/>'
+   let color=old?'#ffb264':'#43ffcb'
+   let line=(q,c,width,dash=false)=>base?'<polyline fill="none" stroke="'+c+'" stroke-width="'+width+'" stroke-linejoin="round" '+(dash?'stroke-dasharray="1.6 1"':'')+' points="'+q.join(' ')+'"/>':q.filter(Boolean).map(z=>'<circle cx="'+z[0]/10+'" cy="'+z[1]/10+'" r="'+width*.65+'" fill="'+c+'"/>').join('')
+   if($('overlay').checked){
+    for(let active of [false,true])for(let i of Object.keys(G).map(Number)){
+       if(active!==ids.includes(i))continue
+       let q=base?G[i]:F.motion[i]
+       if(!q)continue
+       if(!base&&!old&&i===54)q=[F.motion[134].at(-1),...F.motion[44].slice(Q.cut44,-1),...q]
+       if(!base&&!old&&i===70)q=q.slice(Q.cut70)
+       s+=line(q,active?color:'#9ed5ff88',active?Math.max(.62,w/210):Math.max(.34,w/420))
+    }
+    if(!old&&$('gap').checked)s+=line((base?O[70]:F.motion[70]).slice(0,Q.cut70+1),'#ffb264',Math.max(.55,w/250),true)
+    if(base&&!old&&idx===0)s+='<circle cx="299" cy="125.5" r="1.6" fill="none" stroke="white" stroke-width=".28"/>'
+   }
+   svg.innerHTML=s
+ }
+ $('rightname').textContent=$('gap').checked?'V7 · 单树兼容版':'V7 · 检测结果'
+ $('caption').textContent=base?'浅蓝为周围分支。关闭中心线可直接看原图。':'运动校正后的局部采样点，仅展示重点区域相关分支。'
+ $('head').textContent=title||name+' · 细支完整保留'
+ $('text').textContent=txt||'相对 V6，分支编号、父支、全部中心线坐标和末端均未改变。'
+ let table=''
+ if(stats){
+   let cell=v=>v.n?v.positive+'/'+v.n+'（'+v.median+'）':'缺测'
+   table='<tr><th>位置</th><th>49–55 帧，排除 52</th><th>32–42 帧</th></tr>'+stats.map(([key,v])=>'<tr><td>'+key+'</td><td>'+cell(Q.probes[v].near)+'</td><td>'+cell(Q.probes[v].other)+'</td></tr>').join('')
+ }else{
+   table='<tr><th>分支</th><th>整树覆盖</th><th>同支覆盖</th></tr>'+[92,94,98].map((v,j)=>{let r=D.audit.observed.tracks[['T019','T153','T169'][j]];return '<tr><td>B'+v+'</td><td>'+r.whole+'/'+r.points+'</td><td>'+r.own+'/'+r.points+'</td></tr>'}).join('')
+ }
+ $('stats').innerHTML='<table>'+table+'</table>'
+ $('foot').textContent=foot||'容差 2 像素。B94 分叉处 2 点仍由 B93 覆盖，与 V6 相同。37 条新增记录均通过逐点核对。'
+}
+for(let h of [-1,1])$(h<0?'prev':'next').onclick=()=>{t=times[(times.indexOf(t)+h+times.length)%times.length];draw()}
+$('frame').onchange=e=>{t=Number(e.target.value);draw()}
+$('home').onclick=()=>{t=52;draw()}
+for(let k of ['overlay','full','gap'])$(k).onchange=draw
+draw()
+</script></html>

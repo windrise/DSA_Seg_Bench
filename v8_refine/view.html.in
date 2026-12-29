@@ -1,0 +1,57 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DSA · 局部连接复核</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:16px;background:#0b191e;color:#bfd2d7;font:14px/1.6 system-ui;max-width:1180px}header,nav,aside{display:flex;align-items:center;gap:6px;flex-wrap:wrap}header,aside{justify-content:space-between}h1,h2{font-size:20px;margin:0;color:white}h2{font-size:17px}nav{margin:14px 0}button,article,section{background:#14282f;border:1px solid #304850;border-radius:9px;padding:7px 12px;color:inherit;font:inherit}button,label{cursor:pointer}button:hover,[aria-pressed=true]{background:#15483e;border-color:#40d2b2;color:white}main{display:grid;grid-template-columns:1fr 1fr;gap:10px}article{padding:10px}svg{width:100%;display:block;background:#071316;border-radius:6px;margin-top:7px}section{margin:12px 0;padding:14px}p{margin:7px 0}b{color:white}small,.teal{color:#61fbd7}.gold{color:#ffcd73}footer{font-size:13px;color:#9db5ba}input{accent-color:#61fbd7}div{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}div span{background:#0d1e25;border-radius:6px;padding:8px 11px}div b{display:block;font-size:17px}label{margin-left:auto}@media(max-width:650px){body{padding:9px}main,div{grid-template-columns:1fr}label{margin:0}}
+</style>
+<header><h1>DSA · 分支连接复核</h1><small>V8　/　第 52 帧</small></header>
+<nav id="nav"></nav>
+<aside><nav style="margin:0"><button id="old">V7</button><button id="now">V8</button></nav><label><input id="candidate" type="checkbox" checked> B70 候选</label><label><input id="on" type="checkbox" checked> 中心线</label></aside>
+<main style="margin-top:9px"><article><b>原图</b><svg id="left"></svg></article><article><aside><b id="version"></b><span id="legend"></span></aside><svg id="right"></svg></article></main>
+<section><h2 id="head"></h2><p id="note"></p><div id="stats"></div><p id="extra"></p></section>
+<footer>帧号和坐标从 0 起算。两图使用同一帧和同一视野。切换版本只改变右侧叠加。下方统计给出 V8 复核结果，9 组参数用于检验结论对平滑尺度与采样宽度的敏感性。单序列无人工真值，不能由此推断全图准确率。</footer>
+<script>
+const D=__V8DATA__,$=s=>document.getElementById(s),A=D.old,N=D.new,C='#5affdb',Y='#ffd06d',keys=[70,54,92,94,98,0]
+let k=70,v=true
+for(let n of keys){let b=document.createElement('button');b.textContent=n?'B'+n:'全图';b.onclick=()=>{k=n;draw()};$('nav').append(b)}
+function draw(){
+ Array.from($('nav').children).forEach((b,i)=>b.setAttribute('aria-pressed',keys[i]===k))
+ $('old').setAttribute('aria-pressed',!v);$('now').setAttribute('aria-pressed',v)
+ let focus=k===70?[...N[70],D.wall]:k===54?[...N[134].slice(-7),...D.fine.slice(0,11)]:N[k]
+ let vb='-.5 -.5 512 512',w=512
+ if(k){
+  let [x,y]=[0,1].map(i=>focus.map(q=>q[i])),lo=Math.min,hi=Math.max
+  w=Math.max(32,hi(...x)-lo(...x)+14,(hi(...y)-lo(...y)+14)/.78)
+  let center=(z,l)=>Math.max(-.5,Math.min(511.5-l,(hi(...z)+lo(...z)-l)/2))
+  vb=[center(x,w),center(y,w*.78),w,w*.78].join(' ')
+ }
+ let image='<image x="-.5" y="-.5" width="512" height="512" href="'+D.img+'"/>',s=image
+ let line=(q,c,d,attr='')=>'<polyline points="'+q.join(' ')+'" stroke="'+c+'" stroke-width="'+d+'" fill="none" stroke-linejoin="round" '+attr+'/>'
+ let ring=([x,y],r,c)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="none" stroke="'+c+'" stroke-width=".14"/>'
+ let ids=k===54?[54,134]:k===70?[70,80,85,116]:k?[k]:keys
+ if($('on').checked){
+  for(let active of [false,true])for(let [i,q] of Object.entries(v?D.base:A)){
+   if(ids.includes(+i)!==active)continue
+   s+=line(v&&i==='54'?D.fine:q,active?(v?C:Y):'#a8ddff8c',Math.max(active ? .32 : .16,w/(active?225:420)))
+  }
+  if(v&&k===70&&$('candidate').checked){
+   s+=line(N[70].slice(0,3),Y,.28,'stroke-dasharray=".30 .15"')
+   for(let pt of N[70].slice(0,2))s+=ring(pt,.31,Y)
+   s+=ring(D.wall,1.03,'white')
+  }
+  if(v&&k===54){
+   s+=line([N[134].at(-1),D.fine[0]],'white',.18,'stroke-dasharray=".19 .14"')
+   s+=ring(D.fine[0],.33,'white')
+  }
+ }
+ for(let side of ['left','right']){$(side).setAttribute('viewBox',vb);$(side).innerHTML=side==='left'?image:s}
+ $('version').textContent=v?'V8':'V7'
+ $('legend').innerHTML=!$('on').checked?'已隐藏':!v?'<span class="gold">原路径</span>':'<span class="teal">正式路径</span>'+(k===70&&$('candidate').checked?'　<span class="gold">候选两点</span>':k===54?'　虚线待核':'')
+ let pair=x=>x.map(n=>n.toFixed(2)).join(' → '),cards=(h,p,r,e)=>{
+  $('head').textContent=h;$('note').textContent=p;$('extra').textContent=e
+  $('stats').innerHTML=r.map(([a,b])=>'<span>'+a+'<b>'+b+'</b></span>').join('')
+ }
+ if(k===70)cards('B70 · B53 左壁是候选接入位置','金色虚线表示两点试探延伸，白圈表示待核管壁。两点均未计入正式中心线。下游 B80、B85 和 B116 保留。',[['候选两点',D.extension+'/9'],['管壁外 1–3 像素',D.outer+'/9'],['壁外最后 1 像素',D.seam+'/9']],'上表为 9 组参数中通过两个时窗复核的组数。白圈中心约为 ('+D.wall.map(n=>n.toFixed(1)).join(', ')+')。采样点上移半像素后，两点支持降到 '+D.up+'/9。贴壁证据不足，未接入 B53。')
+ else if(k===54)cards('B54 · 精修出段，暂不认定父支','前 8 点沿灰度暗谷作亚像素调整。B134 的末端保持原位，白色虚线表示撤下的单步连接，不计入检测路径。',[['邻帧对比度',pair(D.near)],['较早时窗对比度',pair(D.other)],['出段改善帧数',D.hit+'/'+D.total]],'对比度按 V7 → V8 显示。原接缝仅 '+D.b54support+'/9 组参数达到强支持，出段定位改善不能证明上游相连。')
+ else cards(k?'B'+k+' · 细支复核':'全图 · 未确认的接点保持独立','37 条补回分支逐点保留。187 个复核点均在中心线 2 像素内，其中 185 个位于指定分支 2 像素内。两条路径即使在平面投影相邻，也可能属于不同分支。',[92,94,98].map(i=>['B'+i,JSON.stringify(A[i])===JSON.stringify(N[i])?'逐点一致':'需复核']),'浅蓝为周围分支。请使用分支按钮查看局部。')
+}
+$('old').onclick=()=>{v=false;draw()};$('now').onclick=()=>{v=true;draw()};$('on').onchange=draw;$('candidate').onchange=draw;draw()
+</script></html>

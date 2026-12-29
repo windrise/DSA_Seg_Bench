@@ -29,3 +29,7 @@ dist/
 .env*
 .ipynb_checkpoints/
 .notebooks/
+
+/v51/build51.py
+/.tmp-*/
+/.v6-time-*/

@@ -1,0 +1,89 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DSA 分支时序复核</title>
+<style>
+*{box-sizing:border-box}body{background:#10171f;color:#aac0d1;font:14px/1.6 system-ui;margin:auto;max-width:1150px;padding:18px}h1,h2{font-size:20px;color:white;margin:0}header,nav,aside,label{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header,aside{justify-content:space-between}small{letter-spacing:2px;color:#6ee7d2}nav{margin:14px 0}button,select,article{background:#192531;color:#eaf3ff;border:1px solid #314355;border-radius:9px;padding:6px 10px;font:inherit}select{max-width:100%}button,select,label{cursor:pointer}button[data-f=true]{color:#ffc58f}button:hover,button[aria-pressed=true]{background:#245554;border-color:#64e6cf;color:#fff}main{display:grid;grid-template-columns:1.25fr 1fr;gap:14px;align-items:start}article{min-width:0;padding:14px;color:inherit}svg{display:block;width:100%;margin:10px 0;background:#0e1821;border-radius:6px}b,strong{color:#f2fafc}section{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}div{background:#111c26;padding:8px 12px;border-radius:7px}strong{display:block;font-size:20px;line-height:1.4}p{margin:8px 0}footer{font-size:13px}input{accent-color:#65ead2}#map{cursor:crosshair}#legend{display:flex;gap:14px;flex-wrap:wrap}#chart{font:12px system-ui;fill:#abc0d2}#map polyline{pointer-events:none}@media(max-width:750px){main{grid-template-columns:1fr}body{padding:10px}article{padding:10px}}
+</style>
+<header><h1>DSA 分支时序复核 · V6</h1><small id="info"></small></header>
+<nav><select id="sel" aria-label="全树分支"></select><span>重点</span><nav id="hot" style="margin:0"></nav></nav>
+<main><article><aside><b><span id="fname">第 52 帧 · 中心线</span></b><label><input type="checkbox" id="tree" checked>全树</label><label><input type="checkbox" id="show" checked>叠加</label></aside>
+<nav id="timebox" style="font-size:13px;margin:6px 0 0"></nav>
+<svg id="map" viewBox="0 0 512 512" aria-label="分支位置"></svg>
+<aside id="legend"></aside><p>第 52 帧可点击中心线选支。橙字为原标疑段。<span id="help"></span></p></article>
+<article><aside><h2 id="title"></h2><b id="state"></b></aside>
+<section id="stats"></section><p id="window"></p><p id="decision" style="color:#91e7de"></p><b id="link"></b><p id="why"></p>
+<aside><b>双侧对比度</b>横轴为帧号</aside>
+<svg id="chart" viewBox="0 0 360 175" aria-label="对比度随帧号变化"></svg>
+<footer>曲线为整支有效点的双侧对比度中位数。局部连接比较仅使用互不重叠的路径，短父支可以向上游延伸。空白处缺少有效观测。邻帧取 49–55 帧，排除第 52 帧。早期两组回放使用相同的有效点和分母。首次持续响应仅指可见暗线，不代表造影剂实际到达时间。</footer></article></main>
+<article style="margin-top:14px"><b>复核范围与判据</b><p id="sum"></p>
+<footer>固定第 52 帧的 174 条分支和 4,892 个中心线像素。第 15–62 帧通过两条路径做双向配准。直接往返误差须小于 2.5 像素，经中间帧的往返误差及两种定位之差须各小于 3 像素。分支去掉两端后至少要有 7 个有效采样点，且须覆盖这段的 35%。双侧对比度取两侧较暗的一侧减中心灰度。帧通过要求中位数为正、胜过配对背景且超过 60% 的点在两侧都呈暗线。近邻窗与第 32–42 帧各需至少 3 帧有效。通过率分别达到 75% 和 67%，且两次早期回放通过率均不超过 25% 才记为支持。两窗通过率均低时标为弱响应。缺测不等于阴性。两处连接偏好均未取得可辨别三条路径先后的时序，所有原连接均保留。阈值用于单序列复核，未经人工真值校准。</footer></article>
+<script>
+const D=__PAYLOAD__,R=D.rows,$=s=>document.getElementById(s),sel=$('sel'),hot=$('hot'),map=$('map'),colors=['#6bfce1','#ffcf66','#ed9dff'],find=k=>R.find(r=>+r.id==k)
+const frames={};
+let frame=52,times=[52,...Object.keys(frames).map(Number)].sort((a,b)=>a-b)
+if(times.length>1){
+ $('help').textContent='其他帧只画通过运动和覆盖检查的点。空白表示缺测。'
+ $('timebox').innerHTML='<button id="prev">上帧</button><select id="ft">'+times.map(t=>'<option value="'+t+'">第 '+t+' 帧</option>').join('')+'</select><button id="next">下帧</button><button id="back">回到 52</button>'
+ $('ft').onchange=()=>{frame=+$('ft').value;draw(id)}
+ $('back').onclick=()=>{frame=52;draw(id)}
+ for(let h of [-1,1])$(h<0?'prev':'next').onclick=()=>{frame=times[(times.indexOf(frame)+h+times.length)%times.length];draw(id)}
+}
+let st=D.stats
+$('sum').textContent='有效邻帧至少 3 帧的 '+st.valid+' 条分支中，有 '+st.passes+' 条在至少 75% 的有效邻帧通过。同一批位置回放到第 0–5 帧及第 7–12 帧，分别有 '+st.replay.join(' 和 ')+' 条达到这一比例。此对照不能估计全图误检率。'
+let id=find(92)?92:R[0].id
+$('info').textContent='XCA  /  '+R.length+' 条分支'
+for(let r of R)sel.add(new Option('B'+r.id+' · '+r.state+(r.flag?' · 标疑':''),r.id))
+for(let k of new Set([92,94,98,54,...R.filter(r=>r.flag).map(r=>+r.id)])){
+ let r=find(k);if(!r)continue
+ let b=document.createElement('button');b.textContent='B'+k;b.dataset.f=r.flag;b.value=k;b.onclick=()=>draw(k);hot.append(b)
+}
+function draw(k){
+ id=k;sel.value=k
+ for(let b of hot.children)b.setAttribute('aria-pressed',b.value==k)
+ let r=find(k),g=[r,find(r.p),find(r.alt)],names=['选中','父支','候选']
+ let line=(a,c,w)=>'<polyline fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round" points="'+a.xy.join(' ')+'"/>'
+ const f=frames[frame]
+ if($('ft'))$('ft').value=frame
+ $('fname').textContent='第 '+frame+' 帧 · '+(f?'有效采样点':'中心线')
+ let s='<image href="'+(f?f.img:D.image)+'" width="512" height="512"/>'
+ if($('show').checked){
+  if(f)line=(a,c,w)=>(f.pos[a.id]||[]).map(([x,y])=>'<circle cx="'+x/10+'" cy="'+y/10+'" r="'+w/1.7+'" fill="'+c+'"/>').join('')
+  if($('tree').checked)s+=R.map(a=>line(a,'#a5dbff91',1)).join('')
+  for(let j of [2,1,0])if(g[j])s+=line(g[j],colors[j],j?2.2:3)
+ }
+ map.innerHTML=s
+ $('legend').innerHTML=g.map((a,j)=>'<b style="color:'+colors[j]+'">'+names[j]+(a?' B'+a.id:' —')+'</b>').join('')
+ $('title').textContent='B'+k+(r.flag?' · 标疑保留':'')
+ $('state').textContent='时序证据 · '+r.state
+ let frac=(x,n)=>n?x+' / '+n:'—'
+ $('stats').innerHTML=[['邻帧通过',frac(r.votes,r.n)],['32–42 帧通过',frac(...r.other)],['早期回放通过数',r.n?r.early.join(' 和 '):'—'],['首次持续响应',r.onset==null?'—':'第 '+r.onset+' 帧']].map(a=>'<div>'+a[0]+'<strong>'+a[1]+'</strong></div>').join('')
+ let blocks=r.windows.filter(w=>w.n>=3)
+ $('window').textContent=blocks.length?'沿分支分段复查，近端到远端各段的邻帧通过数为 '+r.windows.map(w=>w.n>=3?w.votes+'/'+w.n:'缺测').join(' · ')+'。':''
+ $('decision').textContent=r.action+' · '+r.decision+'。'+(r.stable&&r.linkStable?'双侧比例阈值改为 55% 或 65% 时结论一致。':'判读随双侧比例阈值变化，需保留复核。')
+ $('link').textContent=(r.uncertain?'连接待核 · ':'')+r.link
+ $('why').textContent=r.why
+ let v=g.flatMap(a=>a?a.series:[]).filter(Number.isFinite),lo=Math.floor(Math.min(0,...v)/5)*5,hi=Math.ceil(Math.max(5,...v)/5)*5,x=t=>31+t*5.05,y=z=>144-(z-lo)*127/(hi-lo),text=(i,j,t)=>'<text text-anchor="middle" x="'+i+'" y="'+j+'">'+t+'</text>'
+ s=''
+ for(let a of new Set([lo,0,hi]))s+=text(14,y(a)+4,a)+'<path stroke="#354451" d="M31 '+y(a)+'h314"/>'
+ for(let t of [0,10,20,30,40,52,62])s+=text(x(t),163,t)
+ s+='<path stroke="#839aaa" stroke-dasharray="3 4" d="M'+x(frame)+' 9v136"/>'
+ for(let j of [2,1,0])if(g[j]){
+  let last=false,d=''
+  g[j].series.forEach((v,i)=>{
+   if(!Number.isFinite(v)){last=false;return}
+   d+=(last?'L':'M')+x(i)+' '+y(v)
+   s+='<circle fill="'+colors[j]+'" cx="'+x(i)+'" cy="'+y(v)+'" r="1.8"><title>B'+g[j].id+' · 第 '+i+' 帧 · '+v+'</title></circle>'
+   last=true
+  })
+  if(d)s+='<path d="'+d+'" fill="none" stroke="'+colors[j]+'" stroke-width="1.6"/>'
+ }
+ $('chart').innerHTML=s
+}
+map.onclick=e=>{
+ if(frame!==52)return
+ let p=new DOMPoint(e.clientX,e.clientY).matrixTransform(map.getScreenCTM().inverse()),best=8,k=id
+ for(let r of R)for(let [x,y] of r.xy){let d=Math.hypot(p.x-x,p.y-y);if(d<best){best=d;k=r.id}}
+ draw(k)
+}
+sel.onchange=()=>draw(+sel.value)
+$('tree').onchange=$('show').onchange=()=>draw(id)
+draw(id)
+</script></html>
