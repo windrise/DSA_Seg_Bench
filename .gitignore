@@ -33,3 +33,6 @@ dist/
 /v51/build51.py
 /.tmp-*/
 /.v6-time-*/
+
+# Case-specific exploratory probes are private. The portable audit is v9_validation.py.
+/v9_gemini/
