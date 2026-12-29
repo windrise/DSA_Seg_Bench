@@ -36,6 +36,8 @@ def localize(raw, report):
             trial[sel]=segment[sel]
             if allow:
                 chosen[sel]=segment[sel]
+    if np.array_equal(chosen,before):
+        return raw.copy(),trial.tolist()
     return {**raw, '134':chosen.tolist()},trial.tolist()
 
 
@@ -74,7 +76,10 @@ def main():
     for name in ('edges_table.csv','nodes_table.csv','centerline_tree_mask_1px.png',
                  'edge_polylines_v8.json'):
         shutil.copyfile(base/name,obs/name.replace('_v8','_v10'))
-    (obs/'subpixel_v10.json').write_text(encode(chosen))
+    if chosen == raw:
+        shutil.copyfile(base/'subpixel_v8.json',obs/'subpixel_v10.json')
+    else:
+        (obs/'subpixel_v10.json').write_text(encode(chosen))
     actual=json.loads((obs/'subpixel_v10.json').read_text())
     tab,paths,mask=load(obs,10)
     old,poly,m=load(base,8)
@@ -84,6 +89,10 @@ def main():
               'Digital mismatch B'+str(k))
         if k!=134:check(actual[str(k)]==raw[str(k)],'Changed unrelated subpixel geometry')
     check(actual==chosen,'Subpixel file mismatch')
+    quality = report['quality']
+    quality['unchanged_paths_vs_v7'] = quality.pop('unchanged_paths')
+    quality['unchanged_paths_vs_v8_v9'] = len(paths)
+    quality['unchanged_float_paths_vs_v8_v9'] = sum(actual[k]==raw[k] for k in raw)
     evidence = {'upper':interval_evidence(report['upper']), 'end':interval_evidence(report),
                 'id':134, 'upstream_of_54':False, 'decision':'KEEP_OPEN'}
     (work/'segment_evidence_v10.json').write_text(encode(evidence))

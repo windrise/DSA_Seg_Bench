@@ -75,6 +75,7 @@ class ArmTest(unittest.TestCase):
         self.assertFalse(interval_evidence(r)['windows']['earlier']['prefer_trial'])
         chosen,preview=localize(arm,r)
         self.assertEqual(chosen,arm)
+        self.assertEqual(str(chosen),str(arm))
         self.assertNotEqual(preview,arm['134'])
         for field in ['attach','apply_subpixel']:
             bad=copy.deepcopy(r)
