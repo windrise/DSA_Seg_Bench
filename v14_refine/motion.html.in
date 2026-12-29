@@ -1,0 +1,72 @@
+<section id="v14">
+<style>
+#v14 .numbers{display:flex;flex-wrap:wrap;gap:9px 26px;border-block:1px solid #2a4651;padding:8px 0;margin:8px 0}
+#v14 .numbers b{font-size:18px;margin-right:7px;color:#7ce7c9}#v14 .numbers span{font-size:13px}
+#pair14{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px auto;max-width:780px}
+#pair14 img{display:block;width:100%;border-radius:5px;filter:brightness(1.35) contrast(155%)}
+#v14 .sep{margin:6px 0 2px;font-size:13px;color:#9cb9c5}
+#v14 .state{display:inline-block;border-radius:4px;background:#22434f;color:#cee7f1;padding:1px 6px;font-size:13px}
+#v14 button{padding:3px 8px}#v14 summary{margin-top:9px}#v14 table{font-size:13px}
+</style>
+<div class="bar"><h2>B54 沿 B27 滑动了吗？</h2><b class="gold">未确认接入 · 保留开放端点</b></div>
+<p id="readout14"></p>
+<div id="numbers14" class="numbers"></div>
+<small>模拟对照按有效帧的正、反两方向分别计数。真实接点仍需结合不同定位区域复核。</small>
+<details><summary>逐帧对比原图，查看定位区域改变后的估计</summary>
+<p class="sep">沿用上一轮的五个可用帧</p><nav id="fixed14"></nav>
+<p class="sep">其余时段中通过独立匹配初筛的帧</p><nav id="extra14"></nav>
+<div id="pair14">
+<figure><figcaption>第 52 帧 · 参考</figcaption><img id="ref14" alt="参考帧局部"></figure>
+<figure><figcaption id="frame14"></figcaption><img id="img14" alt="当前帧局部"></figure>
+</div>
+<p id="status14"></p>
+<div class="scroll"><table id="anchors14"></table></div>
+<p class="muted">图像按整体位移裁切并统一增强。四个数值为改变 B27 匹配区域后估计的 B54 沿壁位移，单位为像素。正号指向 B27 末端。低相关、边界解或跟踪失败均记为缺测。读数一致也不能证明连接。</p>
+</details>
+<details><summary>查看滑动、旋转和弯曲的模拟对照</summary>
+<div class="scroll"><table id="trials14"></table></div>
+<p class="muted">只改变供 B54 匹配的局部影像。将注入前后的估计作差，方向正确且超过 1 像素计检出。无滑动时超过 1 像素计误报。分母只包括可用试验。局部测试将变形在距中心线 3 至 7 像素间逐渐减至零。模拟保留了原始纹理，结果不能直接换算为真实分支的识别率。</p>
+</details>
+<details><summary>查看 B27 管壁定位精度和角度敏感性</summary>
+<div class="scroll"><table id="wall14"></table></div>
+<p class="muted">近优跨度是 B27 匹配得分距峰值不超过 0.01 的位置在切向上的跨度。得分面对照沿各轴错开约 2 像素，只统计原先共同平移相容的帧。与局部影像模拟分开计数。</p>
+<div class="scroll"><table id="angles14"></table></div>
+<p class="muted">在 B27 采用 12 像素排除区的条件下，放宽 B54 的允许转角，检查零滑动是否仍能解释两支的局部匹配。无解表示该模型下没有可接受的切向平移。未采用此表自动补线。</p>
+</details>
+</section>
+<!--SCRIPT-->
+{
+ const A=D.motion14,G=A.groups,J=G.fixed,K=G.extra
+ const combined=(key,field)=>J.tests[key][field]+K.tests[key][field]
+ const total=k=>ratio(combined(k,'pixel_hits'),combined(k,'pixel_valid'))
+ const ids=J.ids.concat(K.ids)
+ const metric=(num,txt)=>'<span><b>'+num+'</b>'+txt+'</span>'
+ $('numbers14').innerHTML=metric(total('local_shift'),'局部滑动检出')+metric(total('bend'),'单独弯曲误报')+metric(D.quality.grafts+'/37','细支保留')
+ const ok=J.complete.concat(K.complete),flip=J.flips.concat(K.flips)
+ $('readout14').textContent='真实序列中，'+ok.length+' 帧可比较全部四个定位区域。'+(flip.length?'第 '+flip.join('、')+' 帧的滑动方向随定位区域改变。':'')+'现有运动证据不足以区分真实接入与投影重叠。'
+ const reasons={within_branch:'分支自身有形变迹象',weak_wall:'管壁匹配较弱',fit:'局部模型未能稳定拟合',zero_allowed:'零滑动仍可解释',missing_anchor:'部分定位区域缺测',anchor_sign:'不同区域方向相反',small:'部分位移不足 1 像素',direction:'方向缺少一致支持'}
+ $('ref14').src=A.reference
+ const tabs=[]
+ function show14(t){
+   const f=A.frames[t]
+   $('img14').src=f.image;$('frame14').textContent='第 '+t+' 帧 · 原始序列'
+   $('status14').textContent=f.flags.map(x=>reasons[x]).join('，')||'需要人工复核'
+   $('anchors14').innerHTML=table(['末端小窗','末端大窗','远侧壁小窗','远侧壁大窗'],[['tip','tipWide','far','farWide'].map(k=>{
+     const x=f.anchors[k];return x==null?'缺测':(x>=0?'+':'')+x.toFixed(2)
+   })])
+   for(const [id,b] of tabs)b.setAttribute('aria-pressed',id===t)
+ }
+ for(const name of ['fixed','extra'])for(const t of G[name].ids){
+   const b=document.createElement('button');b.textContent='第 '+t+' 帧';b.onclick=()=>show14(t);tabs.push([t,b]);$(name+'14').append(b)
+ }
+ if(ids.length)show14(flip[0]??ids[0])
+ const scenes={shift:'滑动 ±2 px',local_shift:'局部滑动 ±2 px',same:'滑动 + 同向转动',opposite:'滑动 + 反向转动',rotation:'仅旋转 3°',bend:'仅弯曲 3°',opposing_bend:'旋转与反向弯曲',local_bend:'局部旋转与反向弯曲'}
+ $('trials14').innerHTML=table(['模拟场景','计数','双段估计','加入弯曲拟合','拟合缺测'],Object.entries(scenes).map(([key,label])=>{
+   const pos=J.tests[key].input[0]!==0
+   return [label,pos?'检出':'误报',ratio(combined(key,pos?'correct_sign_over_one':'flagged'),combined(key,'usable')),total(key),combined(key,'tested')-combined(key,'pixel_valid')]
+ }))
+ $('wall14').innerHTML=table(['原五帧','跨度中位数','切向检出','法向检出'],[0,12,14,16].map(r=>{
+   const z=J.compare[r];return [r?'排除 '+r+' px':'原方法',z.span==null?'缺测':z.span.toFixed(2)+' px',ratio(z.tangent,z.controls),ratio(z.normal,z.controls)]
+ }))
+ $('angles14').innerHTML=table(['帧','仅平移','±3°','±6°'],ids.map(t=>[t,...A.frames[t].zero.map((z,i)=>z?'容许零滑动':A.frames[t].fits[i]?'需非零位移':'无解')]))
+}

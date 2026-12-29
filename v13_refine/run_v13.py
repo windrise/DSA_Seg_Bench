@@ -41,7 +41,7 @@ def measure(a,get,p,prev,curves):
                 decision=dict(state='KEEP_OPEN',attach=False,edit=False))
 
 
-def preview(a,files,curves,report):
+def viewer_data13(a,files,curves,report):
     data = viewer_data(a[52],files,curves)
     core = report['core']
     patches = {}
@@ -65,6 +65,11 @@ def preview(a,files,curves,report):
                 compatibility=report['compatibility'],
                 fan={k:report['fan'][k] for k in ('tested','eligible','detected')},
                 local=local)
+    return data
+
+
+def preview(a,files,curves,report):
+    data = viewer_data13(a,files,curves,report)
     template = Path(__file__).with_name('viewer.html.in').read_text(encoding='utf8')
     return render(template,data)
 
