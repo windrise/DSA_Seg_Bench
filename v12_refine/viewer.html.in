@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DSA · 全幅中心线与 B54 向左探测</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#091820;color:#c5d9df;font:14px/1.5 system-ui,sans-serif;max-width:1080px;padding:13px 16px 28px;font-variant-numeric:tabular-nums}
+header,nav,.bar,.legend{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+header,.bar{justify-content:space-between}h1,h2,b{margin:0;color:#f6ffff}h1{font-size:19px}h2{font-size:17px}p{margin:7px 0}header, .bar{margin-bottom:7px}small,footer,.muted{color:#95b3bf}
+button,select{font:inherit;color:inherit;background:#102831;border:1px solid #325361;border-radius:7px;cursor:pointer;padding:5px 10px}
+button:hover,select:hover{border-color:#c5e7ed}button[aria-pressed=true]{background:#154b44;border-color:#53e4bb;color:#dffff8}input{accent-color:#64f4cd}label{cursor:pointer}
+#plot{display:block;touch-action:none;width:min(100%,max(420px,calc(100vh - 171px)));margin:auto;aspect-ratio:1;border-radius:6px;background:#06121a;cursor:grab;box-shadow:0 0 0 1px #23414a}#plot:active{cursor:grabbing}
+.legend{justify-content:center;gap:16px;margin:7px 0}.teal{color:#4df6cd}.gold{color:#ffce65}.rose{color:#ff99bf}
+#note{min-height:22px;text-align:center;color:#abc6d0;font-size:13px}.boost image{filter:brightness(1.35) contrast(155%)}
+section{margin-top:14px;background:#102630;padding:14px;border:1px solid #294853;border-radius:12px}
+.scroll{overflow:auto}table{border-collapse:collapse;width:100%;text-align:right;white-space:nowrap}td,th{padding:6px;border-bottom:1px solid #2a434e}th{font-size:13px;color:#9dbbc6;font-weight:500}td:first-child,th:first-child{text-align:left}
+tr.chosen{background:#1c414b}summary{cursor:pointer;color:#b4e1eb}footer{margin-top:12px;font-size:13px}
+@media(max-width:700px){body{padding:8px;font-size:13px}button,select{padding:5px 7px}h1{font-size:16px}.legend{gap:8px}section{padding:9px}}
+</style>
+<header><h1>完整冠脉中心线　<span class="muted">/　第 52 帧</span></h1><span>V12　·　512 × 512　·　172 条分支</span></header>
+<div class="bar">
+<nav><button id="both">全幅叠加</button><button id="raw">原始 DSA</button><button id="only">纯中心线</button><button id="local">B54 接点</button></nav>
+<nav><select id="branch" aria-label="查看指定分支"><option value="">选择分支</option></select><button id="minus" aria-label="缩小">−</button><button id="plus" aria-label="放大">＋</button><button id="reset">复位</button></nav>
+</div>
+<svg id="plot" viewBox="-.5 -.5 512 512" aria-label="第 52 帧中心线全幅图，可拖动和缩放"></svg>
+<div class="legend"><span class="teal">━ 正式分支</span><span class="gold">━ 其中 37 条补回细支</span><label><input id="boost" type="checkbox" checked>增强灰度</label><label><input type="checkbox" id="candidate"> <span class="rose">┄ 候选探针</span></label></div>
+<div id="note"></div>
+<section>
+<div class="bar"><h2>B54 向左能追到哪里</h2><b class="gold">父支未定</b></div>
+<p id="lead"></p><nav id="dist"></nav><p id="details"></p>
+<div class="scroll"><table id="scores"></table></div>
+<p class="muted">每个距离只看参考帧预选的同一条曲线。数字为同帧整段通过数，原光流 → 局部校正。跟踪无效的帧不计入通过数。每个半像素位置均需通过两翼和错位对照。九组参数共用同一序列。</p>
+<details><summary>查看 B27 投影、线端模糊和显影时序对照</summary><p id="wall"></p><p id="null"></p><p id="timing"></p></details>
+</section>
+<footer>默认只显示正式中心线。候选只在勾选时出现。第 52 帧用于选择曲线，未计入两窗支持数。投影重叠不等于父子关系。单序列研究结果，无人工连接真值。</footer>
+<script>
+const D=__DATA__, $=k=>document.getElementById(k),plot=$('plot')
+let side=512,cx=255.5,cy=255.5,mode='both',focus='',d=3,drag=null
+const clamp=(x,a,b)=>Math.max(a,Math.min(x,b))
+const image='<image width="512" height="512" x="-.5" y="-.5" href="'+D.image+'"/>'
+const poly=(q,c,w,dash='')=>'<polyline fill="none" stroke-linejoin="round" stroke-linecap="round" stroke="'+c+'" stroke-width="'+w+'" points="'+q.join(' ')+'" '+(dash?'stroke-dasharray="'+dash+'"':'')+'/>'
+function view(){
+ side=clamp(side,18,512)
+ cx=clamp(cx,side/2-.5,511.5-side/2);cy=clamp(cy,side/2-.5,511.5-side/2)
+ plot.setAttribute('viewBox',[cx-side/2,cy-side/2,side,side].join(' '))
+}
+function reset(){cx=cy=255.5;side=512;focus='';$('branch').value='';$('candidate').checked=false}
+function details(){
+ const item=D.selected[d-1],pt=item.path.at(-1)
+ $('details').textContent='参考帧预选曲线终点 ('+pt[0].toFixed(2)+', '+pt[1].toFixed(2)+')。原门槛通过 '+item.settings+'/9 组，最弱响应余量要求超过 2 个灰度级时通过 '+item.robust+'/9 组。'
+ const cell=x=>'<td>'+x+'</td>'
+ $('scores').innerHTML='<tr><th>向左距离</th><th>邻帧</th><th>较早时窗</th><th>参数通过</th><th>直线对照</th></tr>'+[1,2,3,4,5,6,9,11].map(k=>{
+   const u=D.selected[k-1]
+   return '<tr class="'+(k===d?'chosen':'')+'">'+cell(k+' px')+u.nominal.map(v=>cell(v[0]+' → '+v[1])).join('')+cell(u.settings+'/9')+cell(D.straightPass[k-1]+'/9')+'</tr>'
+ }).join('')
+ for(let b of $('dist').children)b.setAttribute('aria-pressed',Number(b.dataset.d)===d)
+}
+function draw(){
+ const show=mode!=='raw', extra=show&&$('candidate').checked
+ let content=mode==='only'?'':image
+ const sw=clamp(side/510,.14,1.05)
+ if(show){
+    for(let [k,q] of Object.entries(D.paths)){
+       const alpha=focus&&k!==focus&&!(extra&&['27','134','54'].includes(k)) ? .38 : 1
+       content+='<g opacity="'+alpha+'"><title>B'+k+'</title>'+poly(q,D.branches[k][1]?'#ffca48':'#18f5c6',sw)+'</g>'
+    }
+    if(focus)content+=poly(D.paths[focus],'#fbffff',sw*1.35)
+    if(extra){
+       content+=poly(D.selected[d-1].path,'#ff87bc',sw*1.2,(sw*2.1)+' '+(sw*1.7))
+       for(const pt of [D.paths['134'].at(-1),D.paths['54'][0]]){
+          content+='<circle cx="'+pt[0]+'" cy="'+pt[1]+'" r="'+sw*1.85+'" fill="#101924" stroke="#fff" stroke-width="'+sw*.6+'"/>'
+       }
+    }
+ }
+ plot.innerHTML=content;view();plot.classList.toggle('boost',$('boost').checked&&mode!=='raw')
+ for(let k of ['both','only','raw'])$(k).setAttribute('aria-pressed',mode===k)
+ $('local').setAttribute('aria-pressed',extra)
+ $('candidate').disabled=mode==='raw';$('boost').disabled=mode!=='both'
+ $('note').textContent=extra?'粉色虚线为向左 '+d+' px 探针，白圈为两个独立端点。未写入正式分割。':mode==='raw'?'第 52 帧原始灰度，未叠加分支。':focus?'白色高亮 B'+focus+'　'+(D.branches[focus][0]?'父支 B'+D.branches[focus][0]:'未指定父支'):'可滚轮缩放、拖动或选择分支。点击 B54 接点查看候选。'
+ details()
+}
+function local(){focus='';$('branch').value='';mode='both';$('candidate').checked=true;[cx,cy]=D.paths['54'][0];cx-=3;side=32;draw()}
+for(let k of Object.keys(D.paths)){
+ const o=document.createElement('option');o.value=k;o.textContent='B'+k+(D.branches[k][1]?' · 细支':'');$('branch').append(o)
+}
+$('branch').onchange=()=>{
+ focus=$('branch').value
+ if(!focus){reset();draw();return}
+ $('candidate').checked=false;if(mode==='raw')mode='both'
+ const q=D.paths[focus],x=q.map(p=>p[0]),y=q.map(p=>p[1]),mid=z=>(Math.min(...z)+Math.max(...z))/2
+ cx=mid(x);cy=mid(y);side=Math.max(40,Math.max(...x)-Math.min(...x)+20,Math.max(...y)-Math.min(...y)+20);draw()
+}
+for(let k of ['both','only','raw'])$(k).onclick=()=>{mode=k;if(k==='both')reset();draw()}
+$('reset').onclick=()=>{reset();mode='both';draw()}
+$('local').onclick=local;$('boost').onchange=draw;$('candidate').onchange=()=>{if($('candidate').checked)local();else draw()}
+$('plus').onclick=()=>{side/=1.6;draw()};$('minus').onclick=()=>{side*=1.6;draw()}
+plot.addEventListener('wheel',e=>{
+ e.preventDefault();const b=plot.getBoundingClientRect(),next=clamp(side*(e.deltaY>0?1.2:1/1.2),18,512)
+ cx+=(side-next)*((e.clientX-b.left)/b.width-.5);cy+=(side-next)*((e.clientY-b.top)/b.height-.5);side=next;draw()
+},{passive:false})
+plot.onpointerdown=e=>{drag=[cx,cy,e.clientX,e.clientY];plot.setPointerCapture(e.pointerId)}
+plot.onpointermove=e=>{if(!drag)return;cx=drag[0]+(drag[2]-e.clientX)*side/plot.clientWidth;cy=drag[1]+(drag[3]-e.clientY)*side/plot.clientHeight;view()}
+plot.onpointerup=plot.onpointercancel=()=>drag=null
+for(let i of [1,2,3,4,5,6,9,11]){
+ let b=document.createElement('button');b.textContent=i+' px';b.dataset.d=i;b.onclick=()=>{d=i;local()};$('dist').append(b)
+}
+$('lead').textContent='在 '+D.n+' 条候选中，第 52 帧预选的 3 像素曲线通过 '+D.selected[2].settings+'/9 组检验。4 像素曲线通过 '+D.selected[3].settings+'/9 组。邻帧和较早时窗各 4 帧。事后扫描中另有 '+D.coverage[3]+' 条曲线能到 4 像素，能到 5 像素的有 '+D.coverage[4]+' 条。未用事后结果更换预选曲线。'
+$('wall').textContent='直线外推至第 9 像素时，距估计的 B27 投影壁余量为 '+Math.min(...D.clearance).toFixed(2)+' 至 '+Math.max(...D.clearance).toFixed(2)+' 像素。管壁按另一侧梯度近似，无法确认汇入。'
+$('null').textContent='把 B54 模拟成没有延伸的模糊线端，3 像素曲线也有正响应。模拟最弱余量为 '+Math.min(...D.null).toFixed(2)+' 至 '+Math.max(...D.null).toFixed(2)+'，原图为 '+D.selected[2].reference.toFixed(2)+' 灰度级。模拟只用作反例。'
+const t=D.widths[1]
+$('timing').textContent='另用 '+D.times.length+' 帧检查原有 2–6 像素直线探针。去趋势信号与 B54 支内的同期相关系数为 '+t.same[0].toFixed(2)+'，与 B134 末段为 '+t.same[1].toFixed(2)+'。正负两帧时差只剩 '+t.lags['2'].times.length+' 个共同时间点，无法判断传播先后。'
+draw()
+</script></html>
