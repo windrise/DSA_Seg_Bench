@@ -1,0 +1,66 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>V10 · B134 末段复核</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1060px;background:#09191e;color:#c4d6da;padding:18px;font:14px/1.6 system-ui,sans-serif}h1,h2,p{margin:5px 0 9px}h1{font-size:22px;color:#f2f9fa}h2{font-size:16px;color:#ebfaf9}strong,b{color:white}small,footer{color:#98b7c0}header,nav,aside{display:flex;align-items:center;gap:7px;flex-wrap:wrap}header,aside{justify-content:space-between}nav{margin:9px 0}button,article,section{border:1px solid #294950;border-radius:9px;background:#10262e;color:inherit}button{cursor:pointer;padding:6px 10px;font:inherit}button[aria-pressed=true]{color:#e7fffa;background:#164b42;border-color:#56e8c2}button:hover{border-color:#e4f9ff}label{cursor:pointer}input{accent-color:#76fce6}main,.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}article,section{padding:11px}section{margin:11px 0}svg{margin-top:8px;display:block;background:repeating-linear-gradient(45deg,#263945,#263945 4px,#314854 4px,#314854 6px);width:100%;border-radius:5px}
+.gain image{filter:brightness(1.25) contrast(190%)}.teal{color:#66efd1}.gold{color:#ffd170}table{border-collapse:collapse;text-align:right;width:100%;font-variant-numeric:tabular-nums}th,td{padding:6px 4px;border-bottom:1px solid #203f46;font-size:13px}th{color:#94b8be;font-weight:500}td:first-child,th:first-child{text-align:left}#legend{font-size:13px}footer{padding:4px 1px}hr{border:0;border-top:1px solid #24474e;margin:12px 0}.summary{padding:8px 10px;border-left:3px solid #e9bb67;background:#162a31;margin:8px 0}
+@media(max-width:720px){body{padding:8px}.stats{grid-template-columns:1fr}main{gap:5px}article{padding:6px}h1{font-size:18px}#legend{font-size:11px}th,td{font-size:12px}}
+</style>
+<header><h1>B134 末段与 B54 接点</h1><b class="teal">V10　/　开放接点</b></header>
+<nav id="frames"></nav>
+<aside><nav id="mode"></nav><span><label><input type="checkbox" id="boost"> 增强显示</label>　<label><input type="checkbox" id="zoom" checked> 放大接点</label></span></aside>
+<main><article><aside><b id="leftTitle"></b><small>灰度</small></aside><svg id="left"></svg></article>
+<article><aside><b>同区叠加</b><span id="legend"></span></aside><svg id="right"></svg></article></main>
+<p id="frameDesc"></p>
+<section><aside><h2>按段查看定位证据</h2><nav id="part"></nav></aside>
+<p id="decision" class="summary"></p>
+<div class="stats" id="stats"></div>
+<p>增益为候选相对原位的逐帧双侧对比度差值的中位数，正值表示改善。改善帧数用相同帧逐一比较。参数列统计 9 组尺度和采样半宽中，增益为正且过半帧改善的组数。</p>
+<hr><h2>接缝两端是否在同一帧都有信号</h2>
+<p id="pair"></p><p id="audit"></p></section>
+<footer>帧号与坐标从 0 起算。时窗图使用 V6 光流对齐，取本次末段检验四种方法共同有效帧的中位数。斜纹表示该处有效帧不足一半。增强开关只影响显示。各方法使用同一序列，结果相关，未使用人工连接真值。</footer>
+<script>
+const D=__DATA10__, $=id=>document.getElementById(id),q=D.paths
+let f='ref',m='both',part='end'
+let modes={ref:'第 52 帧',near:'邻帧中位图',earlier:'较早时窗中位图'},methods=['V6','DIS','Farneback','NCC']
+function buttons(id,items,cb){
+ for(let [k,label] of Object.entries(items)){const b=document.createElement('button');b.textContent=label;b.dataset.key=k;b.onclick=()=>{cb(k);draw()};$(id).append(b)}
+}
+buttons('frames',Object.fromEntries(Object.entries(modes).filter(([key])=>D.images[key])),k=>f=k)
+buttons('mode',{old:'V9 原位',trial:'候选',both:'两线对照',active:'V10 正式'},k=>m=k)
+buttons('part',{upper:'亮区前',end:'接缝前'},k=>part=k)
+const last=q[134].at(-1), ar='#50f5d6', gold='#ffcd64'
+function draw(){
+ for(let [id,key] of Object.entries({frames:f,mode:m,part}))for(let b of $(id).children)b.setAttribute('aria-pressed',b.dataset.key===key)
+ const [x,y]=last,[u,v,w,h]=D.images.box
+ const vb=$('zoom').checked?[x-11,y-12,22,17]:[u,v,w,h]
+ const picture='<image href="'+D.images[f]+'" x="'+u+'" y="'+v+'" width="'+w+'" height="'+h+'"/>'
+ let s=picture
+ function line(a,c,d,attr=''){s+='<polyline fill="none" stroke-linejoin="round" stroke="'+c+'" stroke-width="'+d+'" points="'+a.join(' ')+'" '+attr+'/>'}
+ for(let k of [27,15,133,141])line(q[k],'#a1cce389',.14)
+ line(q[54],ar,.23)
+ const selectedRows=D[part].changes.map(r=>r[0])
+ if(m==='trial'){
+   for(let i=1;i<q[134].length;i++)if(!selectedRows.includes(q[134][i-1][1])&&!selectedRows.includes(q[134][i][1]))line(q[134].slice(i-1,i+1),ar,.24)
+ }else line(m==='active'?D.chosen:q[134],ar,.24)
+ if(m==='trial'||m==='both'){
+   const a=D[part].changes.map(r=>r[0])
+   const lo=Math.min(...a),hi=Math.max(...a)
+   line(q[134].map((z,i)=>a.includes(z[1])?D.trial[i]:z).filter(z=>z[1]>=lo-1&&z[1]<=hi+1),gold,.18,m==='both'?'stroke-dasharray=".34 .18"':'')
+ }
+ for(let z of [last,q[54][0]])s+='<circle cx="'+z[0]+'" cy="'+z[1]+'" r=".24" stroke="white" stroke-width=".10" fill="#12242a"/>'
+ for(let id of ['left','right']){$(id).setAttribute('viewBox',vb.join(' '));$(id).innerHTML=id==='left'?picture:s;$(id).classList.toggle('gain',$('boost').checked)}
+ $('leftTitle').textContent=modes[f]
+ $('legend').innerHTML='<span class="teal">'+(m==='active'?'正式':'原位')+'</span>'+(['trial','both'].includes(m)?'　<span class="gold">候选</span>':'')
+ $('frameDesc').textContent=(f==='ref'?'第 52 帧用于提出候选。':'使用第 '+D.end.windows[f].frames.join('、')+' 帧。')+'白圈为 B134 与 B54 的两个独立端点。两点间不补线。'
+ let seg=D[part], e=seg.evidence, a=e.y_rows
+ $('decision').textContent='第 '+a[0]+'–'+a.at(-1)+' 行。'+(e.promote?'亚像素定位已更新。':'保留原位，候选未写入正式图。')+'原位获得双侧正对比支持的方法数，邻帧 '+(e.windows.near.baseline_support??'缺测')+'/4，较早时窗 '+(e.windows.earlier.baseline_support??'缺测')+'/4。'
+ $('stats').innerHTML=['near','earlier'].map((k,i)=>{
+  const z=seg.windows[k]
+  let rows=methods.map(name=>{let a=z.metrics[name];return '<tr><td>'+name+'</td>'+(a.eligible?'<td class="'+(a.gain>0?'teal':'gold')+'">'+(a.gain>0?'+':'')+a.gain.toFixed(2)+'</td><td>'+a.improved+'/'+a.n+'</td><td>'+a.settings+'/9</td>':'<td colspan="3">缺测</td>')+'</tr>'}).join('')
+  return '<article><b>'+(i?'较早时窗':'邻帧')+'</b>　<small>共 '+z.frames.length+' 帧</small><table><thead><tr><th>方法</th><th>增益</th><th>改善帧数</th><th>参数</th></tr></thead><tbody>'+rows+'</tbody></table></article>'}).join('')
+ const pairs=z=>methods.map(k=>z.both_positive[k]+'/'+z.seam_frames.length).join('、')
+ $('pair').textContent='按 V6、DIS、Farneback、NCC 排列，邻帧分别为 '+pairs(seg.windows.near)+'，较早时窗分别为 '+pairs(seg.windows.earlier)+'。接缝检验只要求两个端点有效，因此可用帧数与上表不同。'
+ $('audit').textContent='回归检查通过。'+D.pixels.toLocaleString('en-US')+' 个中心线像素和 '+D.grafts+' 条补回细支全部保留。'+D.hits[1]+'/'+D.hits[0]+' 个参考点在中心线 2 像素以内，其中 '+D.hits[2]+' 个在指定分支 2 像素以内。'
+}
+$('boost').onchange=draw;$('zoom').onchange=draw;draw()
+</script></html>
