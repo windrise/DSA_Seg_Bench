@@ -27,7 +27,7 @@ def evaluate(a, get, p, prev):
     return dict(search=curves, timing=signals, wall=wall, attach=False, edit=False)
 
 
-def preview(raw, files, report):
+def viewer_data(raw, files, report):
     need(raw.shape==(512,512) and raw.dtype==np.uint8, 'Expected full reference frame')
     stream = io.BytesIO()
     Image.fromarray(raw).save(stream,'PNG')
@@ -47,6 +47,10 @@ def preview(raw, files, report):
                 widths=report['timing']['widths'], times=report['timing']['frames'],
                 clearance=[v['clearance'][9] for v in wall],
                 null=[v['nominal'][0][2] for v in report['search']['null']])
+    return data
+
+
+def render(template, data):
     def canon(v):
         if isinstance(v,dict):
             return {k:canon(x) for k,x in v.items()}
@@ -56,9 +60,13 @@ def preview(raw, files, report):
             x = round(v,5)
             return int(x) if x.is_integer() else x
         return v
-    template = Path(__file__).with_name('viewer.html.in').read_text(encoding='utf8')
     need(template.count('__DATA__')==1, 'Viewer template mismatch')
     return template.replace('__DATA__',encode(canon(data)).replace('<',r'\u003c'))
+
+
+def preview(raw, files, report):
+    template = Path(__file__).with_name('viewer.html.in').read_text(encoding='utf8')
+    return render(template, viewer_data(raw, files, report))
 
 
 def publish(root, a, files, report):
