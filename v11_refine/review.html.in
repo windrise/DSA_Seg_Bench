@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>V11 · B134 与 B54 投影复核</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;background:#09181f;color:#ccdde1;max-width:1050px;font:14px/1.6 system-ui,sans-serif;padding:18px;font-variant-numeric:tabular-nums}
+header,nav,aside{display:flex;align-items:center;gap:7px;flex-wrap:wrap}header,aside{justify-content:space-between}
+h1,h2,p,nav{margin:5px 0 9px}h1{font-size:22px}h2{font-size:16px}h1,h2,b{color:#f7fdff}
+small,footer,.dim{color:#9bb7c1}input{accent-color:#58e8cf}label{cursor:pointer}
+section,article,button{background:#102630;border:1px solid #274550;border-radius:10px;color:inherit}
+section,article{padding:11px;margin-bottom:10px}button{font:inherit;padding:5px 10px;cursor:pointer}
+button:hover{border-color:#fff}button[aria-pressed=true]{background:#154b45;color:#ecfffa;border-color:#55e8c8}
+.teal{color:#5aefd2}.gold{color:#ffcd74}.blue{color:#94c6ff}
+main{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+svg{display:block;width:100%;background:#08131a;border-radius:6px;margin-top:7px}
+.boost image{filter:brightness(1.27) contrast(190%)}.note{border-left:3px solid #eabb70;padding:7px 10px;background:#172a31}
+table{border-collapse:collapse;width:100%;font-size:13px;text-align:right}td,th{padding:5px 4px;border-bottom:1px solid #243e48}
+th{font-weight:500;color:#a6c0c8}td:first-child,th:first-child{text-align:left}.scroll{overflow:auto}
+summary{cursor:pointer;color:#bde5ec}footer{font-size:13px}#frames button{padding:4px 9px}
+@media(max-width:680px){body{padding:9px;font-size:13px}h1{font-size:18px}main{gap:5px}article{padding:6px}section{padding:9px}th,td{padding:4px 2px;font-size:12px}}
+</style>
+<header><h1>B134 与 B54　接缝复核</h1><b class="gold">V11　保留两个端点</b></header>
+<p id="intro" class="note"></p>
+<aside><nav id="period"></nav><label><input id="boost" type="checkbox"> 增强显示</label></aside>
+<nav id="frames"></nav>
+<aside><nav id="mode"></nav><nav id="direction"></nav></aside>
+<main>
+<article><aside><b id="frame"></b><small>同帧原图</small></aside><svg id="raw"></svg></article>
+<article><aside><b>采样位置</b><label><input id="extra" type="checkbox" checked> 左侧探针</label></aside><svg id="overlay"></svg></article>
+</main>
+<aside><span><span class="teal">● B134 末段</span>　<span class="blue">● B54 出段</span>　<span class="gold">┄ 向左探针</span></span><label><input id="flanks" type="checkbox" checked> 两侧采样</label></aside>
+<p class="dim">白圈为两个端点。十字标出各端点的两侧取样位置。图示为跟踪探针，未在两点间补线。</p>
+<section><aside><h2 id="flag"></h2><b id="support"></b></aside>
+<div class="scroll"><table id="info"></table></div>
+<p id="explain" class="dim"></p>
+</section>
+<section><aside><h2>同帧对比</h2><nav id="group"></nav></aside>
+<div class="scroll"><table id="stat"></table></div>
+<p id="ids"></p>
+<details><summary>局部配准与投影干扰检查</summary>
+<p id="motion"></p><p id="counter"></p>
+<p>在距端点 6–10 行或列的位置估计横向或纵向残差，以一半位移作校正。用距端点 3–5 行或列的位置检查。残差是与留出截面相关峰的平均绝对偏差，只反映局部匹配一致性。</p>
+<p>默认高斯平滑 σ 为 0.7，侧向半宽为 4 像素。两端各自都要比两翼暗，去趋势响应还要为正，并高于沿法向平移 ±2 像素的对照。采用各支方向时分别估计法线，假定接合时沿拼合折线估计。向左仅按 B54 前 8 点反向外推，近段 2–6 像素，远段 7–11 像素。远段取样可能接近 B27，信号弱不能证明血管消失。</p>
+</details></section>
+<footer id="audit"></footer>
+<script>
+const D=__REPORT__, el=id=>document.getElementById(id), W=D.windows
+let t=37,period='earlier',mode='local',direction='split',group='screened'
+const ratio=(w,k,m='local')=>w.strict[m][k][4]+'/'+w.frames.length
+const fix=x=>x==null?'未知':x.toFixed(2)
+const table=(names,rows)=>'<tr>'+names.map(v=>'<th>'+v+'</th>').join('')+'</tr>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')
+const controls=(id,opts,key,cb)=>{
+ const wrap=el(id);wrap.replaceChildren()
+ for(const [v,label] of opts){
+   const b=document.createElement('button');b.textContent=label;b.setAttribute('aria-pressed',key===v)
+   b.onclick=()=>{cb(v);draw()};wrap.append(b)
+ }
+}
+const groups={near:'邻帧',earlier:'较早时窗',ref:'参考帧'}
+const labels={flow:'光流未通过',weak:'匹配弱',range:'位移超限',inconsistent:'位移不一致'}
+function draw(){
+ controls('period',Object.entries(groups),period,k=>{period=k;t=k==='ref'?52:k==='near'?50:37})
+ controls('frames',(period==='ref'?[52]:D.expanded[period].all).map(v=>[v,'第 '+v+' 帧']),t,v=>t=v)
+ controls('mode',[['base','原光流'],['local','局部校正']],mode,v=>mode=v)
+ controls('direction',[['split','各支方向'],['pair','假定接合']],direction,v=>direction=v)
+ controls('group',[['screened','通过质控'],['clear','加验 B27 距离'],['expanded','扩展时窗']],group,v=>group=v)
+ const row=D.rows[t], stats=row[mode], keys=direction==='split'?['end134','end54']:['tip','start']
+ const [x,y,w,h]=row.box
+ document.body.classList.toggle('boost',el('boost').checked)
+ el('frame').textContent='第 '+t+' 帧'
+ const img='<image href="'+row.image+'" x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'"/>'
+ for(const id of ['raw','overlay'])el(id).setAttribute('viewBox',row.box.join(' '))
+ el('raw').innerHTML=img
+ let s=img
+ function pos(k,i){
+   const d=mode==='local'?row.arms[i].shift:0
+   return row.xy[k].map(([x,y])=>[x+(i===0?d:0),y+(i===1?d:0)])
+ }
+ function line(q,c,dash=''){
+   s+='<polyline points="'+q.join(' ')+'" fill="none" stroke="'+c+'" stroke-width=".18" stroke-linecap="round" stroke-dasharray="'+dash+'"/>'
+ }
+ if(el('extra').checked){line(pos('left',1),'#ffca5a','.5 .36');line(pos('far',1),'#ffdc94','.16 .45')}
+ for(let i=0;i<2;i++){
+   const k=keys[i],c=i===0?'#41f7c6':'#89c4ff',p=pos(k,i)[0]
+   line([...pos(i?'forward':'up',i).reverse(),p],c)
+   const [a,b]=p,[nx,ny]=D.normals[k]
+   if(el('flanks').checked)for(const sign of [-4,4]){
+     let u=a+sign*nx,v=b+sign*ny
+     line([[u-.42,v],[u+.42,v]],c);line([[u,v-.42],[u,v+.42]],c)
+   }
+   s+='<circle cx="'+a+'" cy="'+b+'" r=".29" stroke="white" stroke-width=".115" fill="#07161f"/>'
+ }
+ el('overlay').innerHTML=s
+ const ok=t!==52&&!row.rejected.length, main=ok&&W[period].all.includes(t)
+ el('flag').textContent=t===52?'参考帧，不计票':!ok?'质控未通过，仅展示':main?'进入主分析':'仅计入扩展时窗'
+ el('support').textContent=!ok?'':stats[direction].strict?'两端均通过':'两端未同时通过'
+ el('support').className=stats[direction].strict?'teal':'gold'
+ el('info').innerHTML=table(['采样区','负侧差','正侧差','去趋势响应','错位最高值','结果'],
+ [...keys,'left','far','forward'].map((k,i)=>{
+   const q=stats[k]
+   return [['B134 端','B54 端','向左近段','向左远段','B54 支内'][i],...q.sides.map(fix),fix(q.k[0]),fix(Math.max(...q.k.slice(1))),!ok?'—':q.strict?'通过':'未过']
+ }))
+ const reason=row.rejected.map(r=>{const [k,why]=r.split('_');return k==='probe'?'探针跟踪失败':'B'+k+' '+labels[why]}).join('、')
+ el('explain').textContent=(reason?reason+'。':'')+'差值为侧翼减中心的灰度。校正量为 B134 横向 '+fix(row.arms[0].shift)+'、B54 纵向 '+fix(row.arms[1].shift)+' 像素。'+(ok?'':'本帧不用于接合判断。')
+ const data=group==='expanded'?D.expanded:W
+ const v=[data.near,data.earlier].map(o=>o[group==='clear'?'clear':'screened'])
+ const regions={split:'两端 · 各支方向',pair:'两端 · 假定接合',up:'B134 末段',forward:'B54 支内',left:'向左 2–6 像素',far:'向左 7–11 像素'}
+ el('stat').innerHTML=table(['严格通过帧数','邻帧原始','邻帧校正','早窗原始','早窗校正'],
+ Object.entries(regions).map(([k,label])=>[label,...v.flatMap(o=>['base','local'].map(m=>ratio(o,k,m)))]))
+ el('ids').textContent='邻帧 '+v[0].frames.join('、')+'。较早时窗 '+v[1].frames.join('、')+'。加验时要求两端及错位对照的默认采样点与 B27 可靠跟踪点相距超过 3 像素。'
+ el('motion').textContent=Object.values(W).map((o,i)=>(i?'早窗':'邻帧')+'光流有效 '+o.flow_valid.length+' 帧，'+['134','54'].map(k=>'B'+k+' 残差 '+(o.motion[k].residual||[]).map(fix).join(' → ')).join('，')+' 像素。').join('')+'这里使用局部筛选之前的有效帧。'
+ const e=W.earlier
+ el('counter').textContent='早窗在原光流与假定接合方向下只检查双侧正对比，有 '+e.legacy.bilateral+'/'+e.legacy_frames.length+' 帧通过。换成两翼均值会变为 '+e.legacy.mean+'/'+e.legacy_frames.length+'，容易受单侧亮区影响。'
+}
+el('intro').textContent='各支独立取向并校正后，邻帧 '+ratio(W.near.screened,'split')+'、较早时窗 '+ratio(W.earlier.screened,'split')+' 同时支持两个端点。向左探针只用作对照，未改写正式分支。'
+el('audit').textContent='沿用 V10 的 '+D.quality.edges+' 条分支、'+D.quality.grafts+' 条补回细支及 '+D.quality.pixels+' 个中心线像素。帧号从 0 起算。单序列研究复核，无人工接点真值。'
+for(const id of ['boost','extra','flanks'])el(id).onchange=draw
+draw()
+</script></html>
