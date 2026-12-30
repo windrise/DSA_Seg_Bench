@@ -26,6 +26,11 @@ def encode(obj):
     return json.dumps(obj, ensure_ascii=False, allow_nan=False, separators=(',', ':'))
 
 
+def display_path(path):
+    """Use the V12–14 renderer's Python round, only for verifying the display."""
+    return [[round(float(x), 5) for x in point] for point in path]
+
+
 def verify_page(page, ref, p, quality, inventory):
     """Require identical source image, branch geometry, links and graft flags."""
     data = json.loads(page.split('const D=', 1)[1].split(', $=k', 1)[0])
@@ -34,7 +39,7 @@ def verify_page(page, ref, p, quality, inventory):
         raise ValueError('Different reference frame')
     if (data['quality'] != json.loads(encode(quality)) or data['branches'] != inventory or
             set(inventory) != set(data['paths']) or set(map(int, inventory)) != set(p) or
-            any(not np.array_equal(p[int(k)], v) for k, v in data['paths'].items())):
+            any(display_path(p[int(k)]) != v for k, v in data['paths'].items())):
         raise ValueError('Different forest or inventory')
     if (len(p) != 172 or 3 in p or any(inventory[k][0] for k in ('54', '70')) or
             sum(row[1] for row in inventory.values()) != 37 or

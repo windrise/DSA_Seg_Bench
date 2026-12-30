@@ -82,6 +82,13 @@ class PublicationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'reference'):
             verify_page(src, ref+1, paths, quality, inv)
 
+    def test_legacy_viewer_rounding_only(self):
+        from run_v15 import display_path
+        q = np.array([[7., 8.0000049], [9., 9.0000051]])
+        original = q.copy()
+        self.assertEqual(display_path(q), [[7, 8], [9, 9.00001]])
+        np.testing.assert_array_equal(q, original)
+
     def test_read_only_and_no_overwrite(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
