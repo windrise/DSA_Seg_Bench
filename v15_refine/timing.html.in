@@ -1,0 +1,125 @@
+<section id="v15">
+<style>
+#v15 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:9px 0}
+#v15 .bar{margin:5px 0}#v15 .pair15{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:8px 0}
+#v15 .tiles div{padding:6px 10px;background:#0a1e27;border-radius:5px}
+#v15 .tiles b{display:block;font-size:17px}#v15 small{line-height:1.4}
+#v15 table{font-size:13px}#v15 select{max-width:100%}
+#v15 .strip{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px}
+#v15 svg image{filter:brightness(1.35) contrast(155%)}
+#v15 .strip button{padding:2px 9px}#v15 summary{font-weight:600}
+#v15 .legend{justify-content:flex-start;margin:5px 0}
+@media(max-width:600px){#v15 .pair15,#v15 .tiles{grid-template-columns:1fr}}
+</style>
+<div class="bar"><h2>B54 左端 · 造影剂从哪里来？</h2><b class="gold">保留开放端点</b></div>
+<p>显影顺序与接入 B27 相容。同一上游的另一条细支也可能同时显影，在投影中跨过 B27。当前没有足够证据补线。</p>
+<div class="tiles" id="tiles15"></div>
+<div class="bar"><b>早期显影 · 第 17–25 帧</b>
+<nav><select id="path15" aria-label="选择配准方式"></select><label><input type="checkbox" id="marks15" checked>标出采样区</label></nav></div>
+<nav class="strip" id="frames15"></nav>
+<div class="pair15">
+<div><figcaption id="caption15"></figcaption><svg id="image15" aria-label="早期原图局部及采样区"></svg></div>
+<div><figcaption>局部对数灰度差 × 100　·　横轴为帧号</figcaption><svg id="chart15" viewBox="0 0 350 182" aria-label="配准后四区的显影曲线"></svg></div>
+</div>
+<div id="legend15" class="legend"></div>
+<small>彩线标出取样范围。粉色短线是 B54 左侧 6 像素的假设路径，未加入正式中心线。局部图统一增强，计算使用原始灰度。第 17 帧已经显影，无法从曲线读出更早的到达时刻。</small>
+<details><summary>配准、阈值和背景选择会怎样改变先后顺序？</summary>
+<p>对 B27 取法向两侧各 9 像素，对 B54 取上下各 4 像素。将两侧平均灰度加 1 后除以中心灰度加 1，取自然对数。数值越高，中心相对周围越暗。PNG 未标定，无法换算成绝对光密度或浓度。</p>
+<p>每个区域取第 22–25 帧中位数的 20%、30%、40%、50% 为阈值。记录首次连续两帧达标的起始帧。两种定位方式、三个窗口半径和四个阈值共 24 组，位置扰动各做两次。</p>
+<div class="scroll"><table id="table15"></table></div>
+<small>表中依次为左侧位置先过阈、同帧、右侧位置先过阈和缺测的组数。参数共享同一序列，不能当作独立样本或连接概率。直接定位从第 18 帧开始，逐帧反推从第 21 帧开始。第 17 帧都从第 18 帧反推。两种方法都用后四帧估计同一条支内斜率修正。固定背景取第 17 帧位置在第 14–16 帧的中位读数，仅用于检查背景漂移。</small>
+</details>
+<details id="detail15"><summary>检查 B27 管内暗带 · 早晚时窗与上下错位</summary>
+<p>沿 B54 水平向左，在 B27 每一层与等距的两侧位置比较。若有近似直线的重叠支，预计暗带可从近壁延续到中心及对侧。下表为各时窗逐帧测量的中位数。</p>
+<div class="bar"><b>探针竖直偏移</b><nav id="shifts15"></nav></div>
+<div class="scroll"><table id="layers15"></table></div>
+<div class="bar"><select id="scan15" aria-label="查看管内测量帧"></select>
+<label><input type="checkbox" id="dots15" checked>标出测点</label></div>
+<div class="pair15">
+<div><figcaption>当前帧 · 黄色为 B27 中心区</figcaption><svg id="depth15" aria-label="B27 管内原始局部"></svg></div>
+<div><figcaption>中心区对数差　·　横轴为竖直偏移（像素）</figcaption><svg id="offset15" viewBox="0 0 350 182" aria-label="两个时窗的中心区错位响应"></svg></div>
+</div>
+<p id="summary15"></p>
+<p class="muted">先根据 B54 支内调整高度，再沿 B27 同一深度前后各 5 像素取背景。表中为两侧灰度对数的平均值减去测点灰度对数，未乘 100。正值代表测点更暗。第 18、39 帧未通过此项独立配准检查，第 52 帧只作参考。</p>
+<div class="scroll"><table id="synth15"></table></div>
+<small>在原图副本上叠加与 B54 同强度的水平模拟暗带，宽度参数 σ 为 1.5 像素。固定读数在错位时会漏检。允许上下搜索 2 像素后，比较模拟前后峰值的增量。错位对照也用同样宽度搜索。结果只反映当前读数对模拟暗带的灵敏度，不能排除更弱、弯曲或错位更大的重叠支。</small>
+</details>
+</section>
+<!--SCRIPT-->
+;(()=>{
+ const T=__V15__
+ const C=T.counts.base, tags=['wall','gap','near','far']
+ const colors=['#72cdff','#ff95bd','#54ecbf','#ffcb61'], labels=['B27 候选口','左侧缺口','B54 近端','B54 远端']
+ const num=x=>x.toFixed(3), tile=(a,b)=>'<div><b>'+a+'</b><small>'+b+'</small></div>'
+ $('tiles15').innerHTML=tile('B27 先过阈 '+C.wall_near.later+' 组，同帧 '+C.wall_near.same+' 组','与 B54 近端比较，共 24 组设置')+
+    tile('B54 远端先过阈 '+C.near_far.earlier+' 组','沿支传播方向对配准和取样位置敏感')
+ function option(id,k,text){let o=document.createElement('option');o.value=k;o.textContent=text;$(id).append(o)}
+ function buttons(id,keys,label,fn){
+   const refs=keys.map(k=>{let b=document.createElement('button');b.textContent=label(k);b.onclick=()=>fn(k);$(id).append(b);return b})
+   return v=>refs.forEach((b,i)=>b.setAttribute('aria-pressed',keys[i]===v))
+ }
+ function raw(id,frame,marks){
+   const [x,y,w,h]=frame.box
+   $(id).setAttribute('viewBox',frame.box.join(' '))
+   $(id).innerHTML='<image x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" href="'+frame.image+'"/>'+marks
+ }
+ function graph(id,axis,ys,palette,active,decimals){
+   let lo=Math.min(0,...ys.flat()),hi=Math.max(.001,...ys.flat()),pad=(hi-lo)*.08
+   lo-=pad;hi+=pad
+   const X=i=>43+289*i/(axis.length-1), Y=y=>154-140*(y-lo)/(hi-lo)
+   const txt=(x,y,s)=>'<text font-size="11" text-anchor="middle" fill="#aac4d0" x="'+x+'" y="'+y+'">'+s+'</text>'
+   let html=''
+   for(let i=0;i<=4;i++){
+     const val=lo+(hi-lo)*i/4
+     html+=poly([[40,Y(val)],[338,Y(val)]],'#1f3c47',1)+txt(21,Y(val)+4,val.toFixed(decimals))
+   }
+   html+=poly([[40,Y(0)],[338,Y(0)]],'#6b8e99',1)+poly([[X(active),10],[X(active),155]],'#789aa6',1,'4 3')
+   axis.forEach((k,i)=>{if(axis.length<12||i%2===0)html+=txt(X(i),171,k)})
+   ys.forEach((row,i)=>{
+     html+=poly(row.map((y,j)=>[X(j),Y(y)]),palette[i],2.2)
+     html+='<circle cx="'+X(active)+'" cy="'+Y(row[active])+'" r="3.6" stroke="#0c1e24" fill="'+palette[i]+'"/>'
+   })
+   $(id).innerHTML=html
+ }
+ for(const k of Object.keys(T.paths))option('path15',k,(k.startsWith('direct')?'直接定位':'逐帧反推')+' · 半径 '+k.slice(-2))
+ $('path15').value=T.paths.direct36?'direct36':Object.keys(T.paths)[0]
+ let frame=19
+ const setFrame=buttons('frames15',T.frames,t=>t,t=>{frame=t;show()})
+ function show(){
+   setFrame(frame)
+   const path=T.paths[$('path15').value], f=path.frames[frame], i=T.frames.indexOf(frame)
+   $('caption15').textContent='第 '+frame+' 帧　·　B27 与 B54 局部'
+   raw('image15',f,$('marks15').checked?tags.map((k,j)=>poly(f.lines[k],colors[j],.65,k==='gap'?'1 .7':'')).join(''):'')
+   graph('chart15',T.frames,tags.map(k=>path.curves[k]),colors,i,0)
+   $('legend15').innerHTML=tags.map((k,j)=>'<span style="color:'+colors[j]+'">━ '+labels[j]+'　'+path.curves[k][i].toFixed(1)+'</span>').join('')
+ }
+ $('path15').onchange=$('marks15').onchange=show
+ show()
+ const names={base:'主分析',offset:'上下移 1 像素',background:'扣固定背景',weak:'只取偏暗侧背景',linear:'线性灰度差',narrow:'侧距 3 像素',wide:'侧距 5 像素',rigid:'不修正斜率'}
+ const tally=v=>[v.later,v.same,v.earlier,v.missing].join(' / ')
+ $('table15').innerHTML=table(['设置','B27口 → 近端','缺口 → 近端','近端 → 远端','B27 内部对照'],Object.keys(names).map(k=>{
+   let r=T.counts[k];return [names[k],...[r.wall_near,r.gap_near,r.near_far,r.up_down].map(tally)]
+ }))
+ const groups=[T.depth.early,T.depth.late], times=['早窗','晚窗'], offsets=[-2,-1,0,1,2]
+ groups.forEach((g,i)=>g.accepted.forEach(t=>option('scan15',t,times[i]+' · 第 '+t+' 帧')))
+ $('scan15').value=String(groups[1].accepted[0])
+ let dy=-2
+ const setShift=buttons('shifts15',offsets,x=>(x>0?'+':'')+x+' px',x=>{dy=x;inspect()})
+ function inspect(){
+   setShift(dy)
+   const t=$('scan15').value,f=T.scans[t], j=dy+2
+   const row=(s,v)=>[s,...v.map(num)]
+   $('layers15').innerHTML=table(['位置','外缘','近壁','内侧','中心','对侧管内'],
+     [...groups.map((g,i)=>row(times[i]+' · '+g.accepted.length+' 帧',g.sweep.corridor[j])),row('第 '+t+' 帧',f.bands[j])])
+   const marks=f.probes[j].map(([x,y],i)=>'<circle cx="'+x+'" cy="'+y+'" r=".45" fill="'+(i>=8&&i<=10?colors[3]:colors[2])+'"/>').join('')
+   raw('depth15',f,$('dots15').checked?marks:'')
+   graph('offset15',Array.from({length:17},(_,i)=>i-8),groups.map(g=>g.sweep.across),[colors[0],colors[3]],dy+8,2)
+   $('summary15').innerHTML='<span class="blue">早窗</span>和<span class="gold">晚窗</span>在此偏移下的中心读数分别为 '+groups.map(g=>num(g.sweep.response[j])).join(' 和 ')+'。向上移 2 像素时，晚窗有弱暗带，早窗未复现。两窗没有稳定的横穿信号。'
+ }
+ $('dots15').onchange=$('scan15').onchange=inspect
+ inspect()
+ $('synth15').innerHTML=table(['中心区','原图峰值','错位对照 −6 / +6','模拟居中增量','模拟错位 −2 / +2 增量'],groups.map((g,i)=>{
+   const s=g.sweep,b=s.gains[2]
+   return [times[i],num(s.maximum),s.controls.map(num).join(' / '),num(b[1]),[b[0],b[2]].map(num).join(' / ')]
+ }))
+})()
